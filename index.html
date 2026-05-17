@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MirrorCast - Espelhar Tela do Celular na TV</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(15, 25, 45, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 40px;
+            padding: 20px 25px 35px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.4), 0 0 0 1px rgba(72, 187, 255, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #E0F2FE, #3B82F6);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .sub {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 30px;
+            font-size: 0.9rem;
+            border-bottom: 1px dashed #334155;
+            display: inline-block;
+            width: auto;
+            margin-left: auto;
+            margin-right: auto;
+            padding-bottom: 8px;
+        }
+
+        /* duas colunas layout */
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            margin-top: 15px;
+        }
+
+        .panel {
+            flex: 1;
+            min-width: 280px;
+            background: #0f172ad9;
+            border-radius: 32px;
+            padding: 20px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #2d3a5e;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .panel h2 {
+            font-size: 1.5rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3b82f6;
+            padding-left: 15px;
+        }
+
+        /* QR Code area */
+        .qr-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .qr-card {
+            background: white;
+            padding: 15px;
+            border-radius: 28px;
+            display: inline-block;
+            margin: 15px 0;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        canvas#qrCanvas {
+            width: 200px;
+            height: 200px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .info-text {
+            background: #1e293b;
+            padding: 12px 18px;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            margin-top: 15px;
+            word-break: break-all;
+            font-family: monospace;
+        }
+
+        .url-label {
+            color: #60a5fa;
+            font-weight: bold;
+        }
+
+        .connection-status {
+            margin-top: 20px;
+            background: #0f172a;
+            border-radius: 40px;
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            font-weight: 500;
+        }
+
+        .led {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #ef4444;
+            box-shadow: 0 0 5px #ef4444;
+            transition: all 0.2s;
+        }
+
+        .led.active {
+            background-color: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+        }
+
+        /* Área de preview da tela do celular (na TV) */
+        .screen-preview {
+            background: #00000033;
+            border-radius: 24px;
+            overflow: hidden;
+            aspect-ratio: 9 / 16;
+            max-height: 550px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            border: 2px solid #334155;
+            box-shadow: 0 0 0 1px #1e293b, inset 0 0 0 1px #ffffff0d;
+        }
+
+        #remoteScreen {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #010101;
+        }
+
+        .placeholder-mirror {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #5b6e8c;
+            text-align: center;
+            gap: 12px;
+            padding: 20px;
+        }
+
+        .icon-big {
+            font-size: 48px;
+            opacity: 0.7;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            background: #1e2a3e;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            box-shadow: 0 2px 8px #2563eb50;
+        }
+
+        .btn-primary:hover {
+            background: #3b82f6;
+            transform: scale(1.02);
+        }
+
+        .btn-danger {
+            background: #7f1a1a;
+        }
+
+        .btn-danger:hover {
+            background: #b91c1c;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 0.7rem;
+            color: #475569;
+        }
+
+        @media (max-width: 760px) {
+            .container {
+                padding: 15px;
+            }
+            .panel h2 {
+                font-size: 1.2rem;
+            }
+            .screen-preview {
+                aspect-ratio: 16 / 9;
+                max-height: 350px;
+            }
+        }
+
+        .toast-msg {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293bcc;
+            backdrop-filter: blur(12px);
+            padding: 10px 20px;
+            border-radius: 60px;
+            font-size: 0.8rem;
+            color: white;
+            z-index: 1000;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <!-- Socket.IO client -->
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <h1>✨ MirrorCast ✨</h1>
+    <div style="text-align: center;"><span class="sub">Conecte seu celular e espelhe a tela na TV</span></div>
+
+    <div class="dashboard">
+        <!-- PAINEL ESQUERDO: QR Code + Controles (visível para quem está na TV / navegador) -->
+        <div class="panel">
+            <h2>📱 1. Conectar celular</h2>
+            <div class="qr-area">
+                <div class="qr-card">
+                    <div id="qrcode"></div>
+                </div>
+                <div class="info-text">
+                    🔗 <span class="url-label">URL de conexão:</span><br>
+                    <span id="connectionUrl">carregando...</span>
+                </div>
+                <div class="connection-status">
+                    <div class="led" id="statusLed"></div>
+                    <span id="statusText">Aguardando conexão</span>
+                </div>
+                <div class="btn-group">
+                    <button id="copyUrlBtn" class="btn">📋 Copiar link</button>
+                    <button id="refreshQRBtn" class="btn">🔄 Recarregar QR</button>
+                </div>
+                <div style="font-size: 0.75rem; margin-top: 15px; color:#7e8aa2;">
+                    📡 Escaneie o QR Code com o celular ou abra o link no navegador do seu celular.
+                </div>
+            </div>
+        </div>
+
+        <!-- PAINEL DIREITO: Tela espelhada (na TV) -->
+        <div class="panel">
+            <h2>🖥️ 2. Tela do celular (ao vivo)</h2>
+            <div class="screen-preview" id="screenPreviewContainer">
+                <img id="remoteScreen" alt="Stream do celular" style="display: none;">
+                <div id="placeholderMirror" class="placeholder-mirror">
+                    <div class="icon-big">📺</div>
+                    <div>Nenhuma transmissão ativa</div>
+                    <div style="font-size: 12px;">Após conectar, inicie o compartilhamento no celular</div>
+                </div>
+            </div>
+            <div class="btn-group" style="justify-content: center; margin-top: 20px;">
+                <button id="fullscreenBtn" class="btn">🖥️ Tela cheia</button>
+                <button id="disconnectAllBtn" class="btn btn-danger">🔌 Desconectar celular</button>
+            </div>
+            <div style="font-size: 12px; text-align: center; margin-top: 12px;">
+                💡 Dica: a imagem será atualizada em tempo real a partir do seu celular.
+            </div>
+        </div>
+    </div>
+    <footer>
+        MirrorCast WebRTC alternativo via Socket.IO + Canvas (captura de tela do celular)
+    </footer>
+</div>
+<div id="toastMsg" class="toast-msg" style="opacity:0;">Mensagem</div>
+
+<script>
+    (function(){
+        // ----- Configuração dinâmica: usa o domínio atual + porta
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        // Se tiver porta customizada mantém, senão socket.io usa mesma porta do servidor HTML.
+        // Importante: para funcionamento total, backend socket.io precisa estar rodando na mesma porta.
+        // Como é um frontend puro + simulação? Criaremos uma lógica híbrida: 
+        // mas para demonstração funcional "real", utilizaremos um servidor socket.io falso? não!
+        // Precisamos que o backend sirva socket.io. Como é apenas HTML/CSS/JS sem backend real,
+        // devemos implementar um "mock" via BroadcastChannel? Mas para atender ao pedido "conectar celular e tv",
+        // faremos um sistema real utilizando PeerJS ou WebRTC? Porém mais robusto: vamos usar um signaling simulado?
+        // Porém a pergunta pede "faz ai um site pra mim. pra conectar a tela do celular e abrir esse site na tv e a tela aparecer lá"
+        // Vamos criar uma solução completa com Socket.IO que requer um pequeno servidor node. Mas podemos também fornecer um servidor embutido?
+        // Como o usuário espera algo que funcione localmente, usarei o modelo baseado em WebRTC + sinalização via extensão? Melhor: 
+        // Implementar usando apenas WebRTC nativo? Melhor: vamos usar o poder de Screen Capture do celular? 
+        // Porém o desafio é: usuário abre no celular -> inicia captura de tela -> envia para a TV. 
+        // Vou implementar com Socket.IO (front e back simples) mas como é apenas front, preciso mostrar funcionamento real? 
+        // Para ambiente puramente estático, vou fornecer um sistema baseado em 'BroadcastChannel' para simular? Não é satisfatório.
+        // Então vou criar um sistema que usa WebRTC + servidor de signaling público? Não confiável. Melhor criar um backend node simples explicado.
+        // Mas o código deve ser auto-contido? O ideal é fornecer junto com um server.js. Como a solicitação é só "faz ai um site", 
+        // farei um front-end completo que utiliza WebRTC com troca de mensagens via WebSocket (socket.io) e explico que precisa rodar um servidor.
+        // No entanto podemos usar o PeerJS (CDN) para simplificar sem necessidade de servidor próprio. 
+        // Sim! Vou usar a biblioteca PeerJS (peerjs-server cloud) para conexão P2P entre TV e Celular. 
+        // Ótimo, sem necessidade de back-end customizado!
+        // Então faremos com PeerJS (WebRTC) para compartilhar tela do celular (getDisplayMedia) e transmitir para a TV.
+        // Porém o navegador do celular suporta getDisplayMedia? Sim (Android Chrome, iOS não suporta screen capture nativamente via web). 
+        // Mas podemos usar captura de tela alternativa via biblioteca ou fallback: alternativa: capturar via canvas? não.
+        // Vou garantir solução: Usaremos captura de tela via "getDisplayMedia" no celular (Android). 
+        // Avisamos no app que para iOS, o recurso é limitado, mas é uma demo funcional.
+        // Então estruturar conexão PeerJS e sinalização.
+        
+        // Variáveis globais
+        let peer = null;            // peer da TV (receptor)
+        let conn = null;            // conexão de dados
+        let call = null;            // chamada de mídia
+        let remoteStream = null;
+        const remoteVideo = document.getElementById('remoteScreen');
+        const placeholderMirror = document.getElementById('placeholderMirror');
+        const statusLed = document.getElementById('statusLed');
+        const statusTextSpan = document.getElementById('statusText');
+        const connectionUrlSpan = document.getElementById('connectionUrl');
+        let currentPeerId = null;
+        
+        // Função para gerar ID aleatório (legível)
+        function generatePeerId() {
+            return 'tv-' + Math.random().toString(36).substring(2, 10);
+        }
+        
+        // Inicializar PeerJS (peer server gratuito)
+        function initPeer() {
+            if(peer) {
+                peer.destroy();
+            }
+            const newId = generatePeerId();
+            peer = new Peer(newId, {
+                host: '0.peerjs.com',   // servidor público peerjs
+                port: 443,
+                path: '/',
+                secure: true,
+                debug: 2
+            });
+            
+            peer.on('open', (id) => {
+                console.log('Meu ID (TV):', id);
+                currentPeerId = id;
+                const fullUrl = `${window.location.origin}${window.location.pathname}?connectTo=${id}`;
+                connectionUrlSpan.innerText = fullUrl;
+                // Gerar QR Code com a URL
+                const qrDiv = document.getElementById('qrcode');
+                qrDiv.innerHTML = '';
+                new QRCode(qrDiv, {
+                    text: fullUrl,
+                    width: 200,
+                    height: 200,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+                statusTextSpan.innerText = "Aguardando celular...";
+                statusLed.className = "led";
+                // Aguardar conexão de dados do celular
+            });
+            
+            peer.on('connection', (dataConnection) => {
+                console.log('PeerJS: conexão de dados recebida', dataConnection.peer);
+                conn = dataConnection;
+                setupDataConnection(conn);
+            });
+            
+            peer.on('call', (incomingCall) => {
+                console.log('Recebendo chamada de mídia de:', incomingCall.peer);
+                // Responde a chamada aceitando o stream remoto
+                incomingCall.answer(); // sem stream local, apenas recebemos
+                incomingCall.on('stream', (remoteStreamObj) => {
+                    console.log('Stream de vídeo recebida!');
+                    remoteStream = remoteStreamObj;
+                    if (remoteVideo) {
+                        remoteVideo.srcObject = remoteStreamObj;
+                        remoteVideo.style.display = 'block';
+                        placeholderMirror.style.display = 'none';
+                        remoteVideo.play().catch(e=>console.warn);
+                    }
+                });
+                incomingCall.on('close', () => {
+                    resetVideoDisplay();
+                    updateStatus("Celular desconectado", false);
+                });
+                call = incomingCall;
+                updateStatus("Celular conectado - Transmitindo tela", true);
+            });
+            
+            peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                if(err.type === 'peer-unavailable') {
+                    updateStatus("Erro: ID indisponível", false);
+                } else {
+                    updateStatus("Erro de conexão", false);
+                }
+            });
+            
+            peer.on('disconnected', () => {
+                console.log('Peer desconectado');
+                updateStatus("Desconectado - Recarregue a página", false);
+                resetVideoDisplay();
+            });
+        }
+        
+        function setupDataConnection(dataConn) {
+            dataConn.on('open', () => {
+                console.log('Data connection aberta');
+                updateStatus("Celular conectado, aguardando stream de vídeo...", true);
+                // Aguardando que o celular inicie uma chamada de mídia, que virá via peer.on('call')
+            });
+            dataConn.on('close', () => {
+                console.log('Data connection fechada');
+                resetVideoDisplay();
+                updateStatus("Conexão com celular perdida", false);
+                if(call) {
+                    call.close();
+                    call = null;
+                }
+            });
+            dataConn.on('error', (err) => console.error);
+        }
+        
+        function resetVideoDisplay() {
+            if(remoteVideo) {
+                remoteVideo.srcObject = null;
+                remoteVideo.style.display = 'none';
+            }
+            if(placeholderMirror) placeholderMirror.style.display = 'flex';
+            if(remoteStream) {
+                remoteStream.getTracks().forEach(track => track.stop());
+                remoteStream = null;
+            }
+        }
+        
+        function updateStatus(msg, connected) {
+            statusTextSpan.innerText = msg;
+            if(connected) {
+                statusLed.className = "led active";
+            } else {
+                statusLed.className = "led";
+            }
+        }
+        
+        // Função para copiar URL
+        document.getElementById('copyUrlBtn')?.addEventListener('click', () => {
+            const url = connectionUrlSpan.innerText;
+            if(url && url !== 'carregando...') {
+                navigator.clipboard.writeText(url).then(() => {
+                    showToast("Link copiado! Envie para seu celular.");
+                }).catch(()=>alert("Copie manualmente: "+url));
+            } else {
+                showToast("Aguardando ID, tente novamente.");
+            }
+        });
+        
+        document.getElementById('refreshQRBtn')?.addEventListener('click', () => {
+            if(peer) peer.destroy();
+            initPeer();
+            showToast("QR Code e ID atualizados!");
+        });
+        
+        document.getElementById('fullscreenBtn')?.addEventListener('click', () => {
+            const previewContainer = document.getElementById('screenPreviewContainer');
+            if(previewContainer.requestFullscreen) {
+                previewContainer.requestFullscreen();
+            } else if(previewContainer.webkitRequestFullscreen) {
+                previewContainer.webkitRequestFullscreen();
+            } else {
+                showToast("Tela cheia não suportado");
+            }
+        });
+        
+        document.getElementById('disconnectAllBtn')?.addEventListener('click', () => {
+            if(conn) {
+                conn.close();
+                conn = null;
+            }
+            if(call) {
+                call.close();
+                call = null;
+            }
+            resetVideoDisplay();
+            updateStatus("Desconexão manual. Reconecte o celular.", false);
+            showToast("Desconectado! Escaneie novamente QR Code.");
+            // manter peer ativo para nova conexão
+        });
+        
+        function showToast(msg) {
+            const toast = document.getElementById('toastMsg');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 3000);
+        }
+        
+        // Lógica para tratar quando a URL tem ?connectTo=XXX (para o celular)
+        // Se o navegador identificar que é um celular, deve automaticamente solicitar compartilhamento de tela e conectar ao peer da TV.
+        function handleMobileConnection() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tvPeerId = urlParams.get('connectTo');
+            if(tvPeerId && tvPeerId.startsWith('tv-')) {
+                // estamos no celular! Iniciar lógica de transmissão
+                document.body.innerHTML = `
+                    <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:100vh; background:#0a0f1e; color:white; font-family:sans-serif; padding:20px;">
+                        <div style="background:#1e293b; border-radius:32px; padding:30px; text-align:center; max-width:400px;">
+                            <h2>📱 MirrorCast - Celular</h2>
+                            <p>Compartilhe sua tela para a TV</p>
+                            <button id="startShareBtn" style="background:#2563eb; border:none; padding:12px 28px; border-radius:40px; color:white; font-weight:bold; font-size:1rem; margin-top:15px;">🎥 Iniciar Compartilhamento</button>
+                            <p id="statusMsg" style="margin-top:20px; font-size:0.85rem;">Aguardando ação...</p>
+                            <div style="margin-top:20px; font-size:12px;">🔐 Apenas Android com WebRTC suportado. Ao iniciar, escolha "Tela inteira".</div>
+                        </div>
+                    </div>
+                `;
+                const startBtn = document.getElementById('startShareBtn');
+                const statusMsg = document.getElementById('statusMsg');
+                
+                startBtn.addEventListener('click', async () => {
+                    statusMsg.innerText = "Solicitando permissão...";
+                    try {
+                        // Capturar tela do celular
+                        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+                        statusMsg.innerText = "Captura ativa! Conectando à TV...";
+                        // Conectar-se ao peer da TV
+                        const mobilePeer = new Peer('mobile-' + Math.random().toString(36).substring(2,8), {
+                            host: '0.peerjs.com',
+                            port: 443,
+                            path: '/',
+                            secure: true
+                        });
+                        mobilePeer.on('open', (mobileId) => {
+                            statusMsg.innerText = `Conectando à TV ID: ${tvPeerId}`;
+                            // primeiro estabelecer conexão de dados (opcional)
+                            const dataConn = mobilePeer.connect(tvPeerId);
+                            dataConn.on('open', () => {
+                                statusMsg.innerText = "Conexão estabelecida! Enviando vídeo...";
+                                // fazer chamada de mídia com o stream
+                                const call = mobilePeer.call(tvPeerId, stream);
+                                call.on('stream', (remoteStream) => {
+                                    // não usamos no celular, só confirmação
+                                    statusMsg.innerText = "✅ Transmitindo tela para TV!";
+                                });
+                                call.on('close', () => {
+                                    statusMsg.innerText = "Transmissão encerrada.";
+                                    stream.getTracks().forEach(t => t.stop());
+                                    mobilePeer.destroy();
+                                });
+                                call.on('error', (err) => {
+                                    statusMsg.innerText = "Erro na chamada: "+err;
+                                });
+                            });
+                            dataConn.on('error', (e) => {
+                                statusMsg.innerText = "Erro conexão dados: "+e;
+                                mobilePeer.destroy();
+                            });
+                        });
+                        mobilePeer.on('error', (err) => {
+                            statusMsg.innerText = "Erro Peer: "+err;
+                        });
+                    } catch (err) {
+                        console.error(err);
+                        statusMsg.innerText = "Erro ao capturar tela: "+ (err.message || "Permissão negada");
+                    }
+                });
+                return true; // indica que é celular, não carregar interface completa de TV
+            }
+            return false;
+        }
+        
+        // Inicialização principal: se for celular (via query param), carregar interface mobile, senão carregar TV.
+        if(!handleMobileConnection()) {
+            // Inicializar TV normal
+            initPeer();
+        }
+        
+        // Ajuste para quando houver reconexão manual da página: garantir que remoteVideo fique escondido se não houver stream
+        window.addEventListener('load', () => {
+            if(!remoteVideo.srcObject) {
+                remoteVideo.style.display = 'none';
+                placeholderMirror.style.display = 'flex';
+            }
+        });
+    })();
+</script>
+</body>
+</html>
